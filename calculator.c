@@ -22,10 +22,11 @@ typedef struct {
 void raw_input(char **input, int *i);
 bool check_string(char **input, int size);
 bool is_operator(const char c);
+bool is_parentheses(char c);
 void tokenization(Token tokens[], char **input, int size);
 void print_tokens(const Token tokens[], int size);
 void fpostfix(const Token tokens[], Token postfix[], int size);
-bool is_lower_precedence(char op, char op1);
+int is_lower_precedence(char op, char op1);
 int get_precedence(char c);
 
 int main(void) {
@@ -105,14 +106,18 @@ void fpostfix(const Token tokens[], Token postfix[], int size) {
             if (operator_count > 0) {
                 Token top_operator = temp_operator[operator_count - 1];
                 Token current_operator = tokens[i];
-                if (top_operator.type == TOK_OPERATOR && is_lower_precedence(current_operator.op, top_operator.op)) {
+                if (top_operator.type == TOK_OPERATOR && is_lower_precedence(current_operator.op, top_operator.op) == 0) {
                     while (operator_count > 0) {
                         postfix[count++] = temp_operator[--operator_count];
                     }
                     temp_operator[operator_count++] = current_operator;
                 }
+                else if (is_lower_precedence(current_operator.op, top_operator.op) == 2) {
+                    postfix[count++] = temp_operator[--operator_count];
+                    temp_operator[operator_count++] = current_operator;
+                }
                 else {
-                    temp_operator[operator_count - 1] = tokens[i];
+                    temp_operator[operator_count] = tokens[i];
                     operator_count++;
                 }
             }
@@ -120,7 +125,22 @@ void fpostfix(const Token tokens[], Token postfix[], int size) {
                 temp_operator[operator_count++] = tokens[i];
             }
         }
+        else if (tokens[i].type == TOK_LPAREN) {
+            temp_operator[operator_count] = tokens[i];
+            operator_count++;
+        }
+        else if (tokens[i].type == TOK_RPAREN) {
+            while (operator_count > 0 && temp_operator[operator_count - 1].type != TOK_LPAREN) {
+                operator_count--;
+                postfix[count++] = temp_operator[operator_count];
+            }
+            if (operator_count > 0 && temp_operator[operator_count - 1].type == TOK_LPAREN) {
+                operator_count--;
+                break;
+            }
+        }
     }
+
     while (operator_count > 0) {
         postfix[count++] = temp_operator[--operator_count];
     }
@@ -176,7 +196,7 @@ void raw_input(char **input, int *i) {
 bool check_string(char **input, int size) {
     bool is_valid = true;
     for (int i = 0; i < size; i++) {
-        if (!(isdigit((*input)[i]) || is_operator((*input)[i]) || (*input)[i] == ' ')) {
+        if (!(isdigit((*input)[i]) || is_operator((*input)[i]) || (*input)[i] == ' ' || is_parentheses((*input)[i]))) {
             is_valid = false;
         }
     }
@@ -187,11 +207,21 @@ bool is_operator(char c) {
     return (c == '+' || c == '-' || c == 'x' || c == '/');
 }
 
-bool is_lower_precedence(char op, char op1) {
+bool is_parentheses(char c) {
+    return (c == '(' || c == ')');
+}
+
+int is_lower_precedence(char op, char op1) {
     int op_precedence = get_precedence(op);
     int op1_precedence = get_precedence(op1);
-    if (op1_precedence < op1_precedence) {
-        return true;
+    if (op_precedence < op1_precedence) {
+        return 0;
+    }
+    else if (op_precedence > op1_precedence) {
+        return 1;
+    }
+    else {
+        return 2;
     }
 }
 
