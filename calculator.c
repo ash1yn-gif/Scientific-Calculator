@@ -48,7 +48,6 @@ int main(void) {
     print_tokens(tokens, count);
     Token postfix[size];
     int count1 = fpostfix(tokens, postfix, count);
-    evaluate_postfix(postfix, count1);
     for (int i = 0; i < count1; i++) {
         switch (postfix[i].type) {
             case TOK_NUMBER:
@@ -59,6 +58,7 @@ int main(void) {
                 break;
         }
     }
+    evaluate_postfix(postfix, count1);
     free(input);
 }
 
@@ -101,32 +101,23 @@ int fpostfix(const Token tokens[], Token postfix[], int size) {
     int count = 0;
     Token temp_operator[100];
     int operator_count = 0;
+
     for (int i = 0; i < size; i++) {
         if (tokens[i].type == TOK_NUMBER) {
             postfix[count++] = tokens[i]; 
         }
         else if (tokens[i].type == TOK_OPERATOR) {
-            if (operator_count > 0) {
-                Token top_operator = temp_operator[operator_count - 1];
-                Token current_operator = tokens[i];
-                if (top_operator.type == TOK_OPERATOR && is_lower_precedence(current_operator.op, top_operator.op) == 0) {
-                    while (operator_count > 0) {
-                        postfix[count++] = temp_operator[--operator_count];
-                    }
-                    temp_operator[operator_count++] = current_operator;
-                }
-                else if (is_lower_precedence(current_operator.op, top_operator.op) == 2) {
+
+            // If the current operator is less than or equal to the one at the top of the stack,
+            // Push everything in the stack to postfix
+            while (operator_count > 0 && 
+                temp_operator[operator_count - 1].type == TOK_OPERATOR &&
+                get_precedence(tokens[i].op) <= get_precedence(temp_operator[operator_count - 1].op)) {
+                
                     postfix[count++] = temp_operator[--operator_count];
-                    temp_operator[operator_count++] = current_operator;
+                    
                 }
-                else {
-                    temp_operator[operator_count] = tokens[i];
-                    operator_count++;
-                }
-            }
-            else {
-                temp_operator[operator_count++] = tokens[i];
-            }
+            temp_operator[operator_count++] = tokens[i];
         }
         else if (tokens[i].type == TOK_LPAREN) {
             temp_operator[operator_count] = tokens[i];
@@ -159,6 +150,9 @@ void evaluate_postfix(const Token postfix[], int count) {
             result[top++] = postfix[i++].value;
         }
         else if (postfix[i].type == TOK_OPERATOR) {
+            if (top < 2) {
+                printf("NOT ENOUGH OPERANDS\n");
+            }
             char op = postfix[i++].op;
             double right = result[--top];
             double left = result[--top];
@@ -180,7 +174,13 @@ void evaluate_postfix(const Token postfix[], int count) {
             result[top++] = output;
         }
     }
-    printf("result: %f\n", result[top - 1]);
+    if (top == 1) {
+        printf("result: %f\n", result[top - 1]);
+    }
+    else {
+        printf("INVALID\n");
+    }
+    
 }
 
 void print_tokens(const Token tokens[], int size) {
@@ -213,7 +213,7 @@ void raw_input(char **input, int *i) {
     if (*input == NULL) {
         return;
     }
-    char c;
+    int c;
     while ((c = getchar()) != '\n' && c != EOF) {
         if (*i + 1 >= capacity) {
             capacity += 5;
@@ -233,7 +233,7 @@ void raw_input(char **input, int *i) {
 bool check_string(char **input, int size) {
     bool is_valid = true;
     for (int i = 0; i < size; i++) {
-        if (!(isdigit((*input)[i]) || is_operator((*input)[i]) || (*input)[i] == ' ' || is_parentheses((*input)[i]))) {
+        if (!(isdigit((*input)[i]) || is_operator((*input)[i]) || (*input)[i] == ' ' || (*input)[i] == '.' || is_parentheses((*input)[i]) )) {
             is_valid = false;
         }
     }
