@@ -23,9 +23,10 @@ void raw_input(char **input, int *i);
 bool check_string(char **input, int size);
 bool is_operator(const char c);
 bool is_parentheses(char c);
-void tokenization(Token tokens[], char **input, int size);
+int tokenization(Token tokens[], char **input, int size);
 void print_tokens(const Token tokens[], int size);
-void fpostfix(const Token tokens[], Token postfix[], int size);
+int fpostfix(const Token tokens[], Token postfix[], int size);
+void evaluate_postfix(const Token postfix[], int count);
 int is_lower_precedence(char op, char op1);
 int get_precedence(char c);
 
@@ -43,11 +44,12 @@ int main(void) {
         return 0;
     }
     Token tokens[size];
-    tokenization(tokens, &input, size);
-    print_tokens(tokens, size);
+    int count = tokenization(tokens, &input, size);
+    print_tokens(tokens, count);
     Token postfix[size];
-    fpostfix(tokens, postfix, size);
-    for (int i = 0; i < size; i++) {
+    int count1 = fpostfix(tokens, postfix, count);
+    evaluate_postfix(postfix, count1);
+    for (int i = 0; i < count1; i++) {
         switch (postfix[i].type) {
             case TOK_NUMBER:
                 printf("%g\n", postfix[i].value);
@@ -60,7 +62,7 @@ int main(void) {
     free(input);
 }
 
-void tokenization(Token tokens[], char **input, int size) {
+int tokenization(Token tokens[], char **input, int size) {
     int i = 0;
     int count = 0;
     while (i < size) {
@@ -92,9 +94,10 @@ void tokenization(Token tokens[], char **input, int size) {
             count++;
         }
     }
+    return count;
 }
 
-void fpostfix(const Token tokens[], Token postfix[], int size) {
+int fpostfix(const Token tokens[], Token postfix[], int size) {
     int count = 0;
     Token temp_operator[100];
     int operator_count = 0;
@@ -136,7 +139,6 @@ void fpostfix(const Token tokens[], Token postfix[], int size) {
             }
             if (operator_count > 0 && temp_operator[operator_count - 1].type == TOK_LPAREN) {
                 operator_count--;
-                break;
             }
         }
     }
@@ -144,6 +146,41 @@ void fpostfix(const Token tokens[], Token postfix[], int size) {
     while (operator_count > 0) {
         postfix[count++] = temp_operator[--operator_count];
     }
+    return count;
+}
+
+void evaluate_postfix(const Token postfix[], int count) {
+    int top = 0;
+    double result[100];
+    int i = 0;
+    while (i < count) {
+
+        if (postfix[i].type == TOK_NUMBER) {
+            result[top++] = postfix[i++].value;
+        }
+        else if (postfix[i].type == TOK_OPERATOR) {
+            char op = postfix[i++].op;
+            double right = result[--top];
+            double left = result[--top];
+            double output;
+            switch (op) {
+                case '*':
+                    output = left * right;
+                    break;
+                case '/':
+                    output = left / right;
+                    break;
+                case '+':
+                    output = left + right;
+                    break;
+                case '-':
+                    output = left - right;
+                    break;
+            }
+            result[top++] = output;
+        }
+    }
+    printf("result: %f\n", result[top - 1]);
 }
 
 void print_tokens(const Token tokens[], int size) {
@@ -204,7 +241,7 @@ bool check_string(char **input, int size) {
 }
 
 bool is_operator(char c) {
-    return (c == '+' || c == '-' || c == 'x' || c == '/');
+    return (c == '+' || c == '-' || c == '*' || c == '/');
 }
 
 bool is_parentheses(char c) {
@@ -230,11 +267,12 @@ int get_precedence(char op) {
     {
         case '^':
             return 3;
-        case 'x':
+        case '*':
         case '/':
             return 2;
         case '+':
         case '-':
             return 1;
     }
+    return 4;
 }
