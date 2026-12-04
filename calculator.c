@@ -1,12 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdbool.h>
+#include <math.h>
 #include <ctype.h>
 
 typedef enum {
     TOK_NUMBER,
     TOK_OPERATOR,
+    TOK_UNARY_MINUS,
     TOK_LPAREN,
     TOK_RPAREN,
     TOK_FUNC,
@@ -56,10 +57,14 @@ int main(void) {
             case TOK_OPERATOR:
                 printf("%c\n", postfix[i].op);
                 break;
+            case TOK_UNARY_MINUS:
+                printf("%c\n", postfix[i].op);
+                break;
         }
     }
     evaluate_postfix(postfix, count1);
     free(input);
+    return 0;
 }
 
 int tokenization(Token tokens[], char **input, int size) {
@@ -101,17 +106,28 @@ int fpostfix(const Token tokens[], Token postfix[], int size) {
     int count = 0;
     Token temp_operator[100];
     int operator_count = 0;
+    bool operand_expected = true;
 
     for (int i = 0; i < size; i++) {
+        if (operand_expected == true && tokens[i].type == TOK_OPERATOR && tokens[i].op == '-') {
+            temp_operator[operator_count] = tokens[i];
+            temp_operator[operator_count].type = TOK_UNARY_MINUS;
+            temp_operator[operator_count].op = '~';
+            operator_count++;
+            continue;
+        }
         if (tokens[i].type == TOK_NUMBER) {
             postfix[count++] = tokens[i]; 
+            operand_expected = false;
         }
         else if (tokens[i].type == TOK_OPERATOR) {
+
+            operand_expected = true;
 
             // If the current operator is less than or equal to the one at the top of the stack,
             // Push everything in the stack to postfix
             while (operator_count > 0 && 
-                temp_operator[operator_count - 1].type == TOK_OPERATOR &&
+                (temp_operator[operator_count - 1].type == TOK_OPERATOR || temp_operator[operator_count - 1].type == TOK_UNARY_MINUS)&&
                 get_precedence(tokens[i].op) <= get_precedence(temp_operator[operator_count - 1].op)) {
                 
                     postfix[count++] = temp_operator[--operator_count];
@@ -122,8 +138,10 @@ int fpostfix(const Token tokens[], Token postfix[], int size) {
         else if (tokens[i].type == TOK_LPAREN) {
             temp_operator[operator_count] = tokens[i];
             operator_count++;
+            operand_expected = true;
         }
         else if (tokens[i].type == TOK_RPAREN) {
+            operand_expected = false;
             while (operator_count > 0 && temp_operator[operator_count - 1].type != TOK_LPAREN) {
                 operator_count--;
                 postfix[count++] = temp_operator[operator_count];
@@ -132,6 +150,8 @@ int fpostfix(const Token tokens[], Token postfix[], int size) {
                 operator_count--;
             }
         }
+
+
     }
 
     while (operator_count > 0) {
@@ -150,14 +170,18 @@ void evaluate_postfix(const Token postfix[], int count) {
             result[top++] = postfix[i++].value;
         }
         else if (postfix[i].type == TOK_OPERATOR) {
-            if (top < 2) {
+            if (top <= 1) {
                 printf("NOT ENOUGH OPERANDS\n");
+                return;
             }
             char op = postfix[i++].op;
             double right = result[--top];
             double left = result[--top];
             double output;
             switch (op) {
+                case '^':
+                    output = pow(left, right);
+                    break;
                 case '*':
                     output = left * right;
                     break;
@@ -173,7 +197,13 @@ void evaluate_postfix(const Token postfix[], int count) {
             }
             result[top++] = output;
         }
+        else if (postfix[i].type == TOK_UNARY_MINUS) {
+
+            result[top - 1] = -result[top - 1];
+            i++;
+        }
     }
+    
     if (top == 1) {
         printf("result: %f\n", result[top - 1]);
     }
@@ -241,7 +271,7 @@ bool check_string(char **input, int size) {
 }
 
 bool is_operator(char c) {
-    return (c == '+' || c == '-' || c == '*' || c == '/');
+    return (c == '+' || c == '-' || c == '*' || c == '/' || c == '^');
 }
 
 bool is_parentheses(char c) {
@@ -266,6 +296,8 @@ int get_precedence(char op) {
     switch (op)
     {
         case '^':
+            return 4;
+        case '~':
             return 3;
         case '*':
         case '/':
